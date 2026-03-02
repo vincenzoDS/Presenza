@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Presenza">
+<title>Presenza — Office Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #fafaf8;
+  --card:     #ffffff;
+  --card2:    #f4f3ef;
+  --border:   #e8e6df;
+  --text:     #1a1916;
+  --muted:    #8a8780;
+  --faint:    #c6c3b9;
+  --shadow:   0 1px 3px rgba(0,0,0,0.05), 0 4px 16px rgba(0,0,0,0.04);
+
+  --office:   #1b5e3b;  --office-l:  #d1efe0;
+  --remote:   #2d5fa8;  --remote-l:  #dce8f8;
+  --pto:      #c47a00;  --pto-l:     #fef0d0;
+  --leave:    #7b3a9e;  --leave-l:   #f2e4fc;
+  --holiday:  #b83c2a;  --holiday-l: #fde3de;
+  --absent:   #888580;  --absent-l:  #f0efeb;
+
+  --radius: 11px;
+  --OFFICE_PCT: 0.2;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Sora', sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top,16px) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+  -webkit-font-smoothing: antialiased;
+}
+.app { max-width: 480px; margin: 0 auto; padding: 16px 16px 80px; }
+
+/* ── TOPBAR ── */
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.logo { font-size: 17px; font-weight: 600; letter-spacing: -0.4px; }
+.logo em { font-style: normal; color: var(--office); }
+.month-nav {
+  display: flex; align-items: center; gap: 2px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 5px; box-shadow: var(--shadow);
+}
+.month-nav button {
+  background: none; border: none; color: var(--muted);
+  width: 26px; height: 26px; border-radius: 50%;
+  cursor: pointer; font-size: 12px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.12s;
+}
+.month-nav button:hover { background: var(--card2); color: var(--text); }
+#monthLabel { font-size: 12px; font-weight: 500; min-width: 82px; text-align: center; }
+
+/* ── TABS ── */
+.tabs {
+  display: flex; background: var(--card);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 3px; margin-bottom: 16px; box-shadow: var(--shadow);
+}
+.tab {
+  flex: 1; text-align: center; padding: 7px 4px;
+  border-radius: 6px; font-size: 10px; font-weight: 600;
+  color: var(--muted); cursor: pointer; transition: all 0.12s;
+  letter-spacing: 0.5px; text-transform: uppercase;
+}
+.tab.active { background: var(--text); color: var(--bg); }
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── STATUS CARD ── */
+.status-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.sc-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+.sc-label { font-size: 9px; font-weight: 600; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+.sc-big {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 32px; font-weight: 500; line-height: 1; color: var(--text);
+}
+.sc-big.green  { color: var(--office); }
+.sc-big.orange { color: var(--pto); }
+.sc-big.red    { color: var(--holiday); }
+.sc-sub { font-size: 10px; color: var(--muted); margin-top: 3px; font-weight: 300; }
+.sc-badge {
+  font-size: 10px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
+  letter-spacing: 0.3px;
+}
+.sc-badge.met     { background: var(--office-l); color: var(--office); }
+.sc-badge.close   { background: var(--pto-l);    color: var(--pto); }
+.sc-badge.behind  { background: var(--holiday-l);color: var(--holiday); }
+.sc-badge.neutral { background: var(--card2);    color: var(--muted); }
+
+/* progress bar */
+.prog-wrap { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+.prog-bar  { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+.prog-bar.green  { background: var(--office); }
+.prog-bar.orange { background: var(--pto); }
+.prog-bar.red    { background: var(--holiday); }
+.prog-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+
+/* mini stats row */
+.mini-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-bottom: 12px; }
+.mini-stat {
+  background: var(--card2); border-radius: 8px; padding: 10px 8px; text-align: center;
+}
+.ms-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 500; line-height: 1; }
+.ms-lbl { font-size: 9px; color: var(--muted); margin-top: 3px; letter-spacing: 0.4px; text-transform: uppercase; }
+
+/* ── CALENDAR ── */
+.cal-header { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; margin-bottom: 3px; }
+.cal-dh {
+  text-align: center; font-size: 9px; font-weight: 600;
+  letter-spacing: 0.5px; text-transform: uppercase; color: var(--faint); padding: 4px 0;
+}
+.cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; margin-bottom: 14px; }
+.cal-cell {
+  aspect-ratio: 1; border-radius: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 500; cursor: pointer;
+  border: 1.5px solid transparent; transition: all 0.1s; position: relative;
+  user-select: none;
+}
+.cal-cell:hover { border-color: var(--faint); }
+.cal-cell.empty { cursor: default; }
+.cal-cell.empty:hover { border-color: transparent; }
+
+/* day states */
+.cal-cell.weekend   { background: var(--card2); color: var(--faint); }
+.cal-cell.future    { background: var(--card); color: var(--faint); border-color: var(--border); }
+.cal-cell.unset     { background: var(--card); color: var(--muted); border-color: var(--border); }
+.cal-cell.office    { background: var(--office-l);  color: var(--office);  border-color: #a8dcbe; }
+.cal-cell.remote    { background: var(--remote-l);  color: var(--remote);  border-color: #b3cff0; }
+.cal-cell.pto       { background: var(--pto-l);     color: var(--pto);     border-color: #f2d480; }
+.cal-cell.leave     { background: var(--leave-l);   color: var(--leave);   border-color: #d4a8f0; }
+.cal-cell.holiday   { background: var(--holiday-l); color: var(--holiday); border-color: #f5b8ae; }
+.cal-cell.today-ring { outline: 2px solid var(--text); outline-offset: 2px; }
+.cal-cell .day-icon {
+  font-size: 8px; position: absolute; bottom: 3px;
+  line-height: 1; opacity: 0.7;
+}
+
+/* legend */
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.leg { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
+.leg-dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+
+/* ── LOG PANEL ── */
+.log-panel {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.lp-title { font-size: 9px; font-weight: 600; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); margin-bottom: 10px; }
+.lp-date  { font-size: 13px; font-weight: 500; margin-bottom: 10px; color: var(--text); }
+
+.day-type-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-bottom: 10px; }
+.dt-btn {
+  border: 1.5px solid var(--border); border-radius: 8px;
+  padding: 9px 4px; text-align: center; cursor: pointer;
+  transition: all 0.12s; background: var(--card2);
+  font-size: 10px; font-weight: 600; color: var(--muted);
+  line-height: 1.4; letter-spacing: 0.2px;
+}
+.dt-btn .di { font-size: 16px; display: block; margin-bottom: 4px; }
+.dt-btn.sel-office  { border-color: var(--office);  background: var(--office-l);  color: var(--office); }
+.dt-btn.sel-remote  { border-color: var(--remote);  background: var(--remote-l);  color: var(--remote); }
+.dt-btn.sel-pto     { border-color: var(--pto);     background: var(--pto-l);     color: var(--pto); }
+.dt-btn.sel-leave   { border-color: var(--leave);   background: var(--leave-l);   color: var(--leave); }
+.dt-btn.sel-holiday { border-color: var(--holiday); background: var(--holiday-l); color: var(--holiday); }
+
+/* PTO range picker */
+.pto-range {
+  background: var(--card2); border-radius: 8px; padding: 10px;
+  margin-bottom: 10px; display: none;
+}
+.pto-range.visible { display: block; }
+.pr-label { font-size: 10px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+.pr-row { display: flex; align-items: center; gap: 8px; }
+.pr-row label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+input[type="date"] {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 7px; color: var(--text);
+  font-family: 'Sora', sans-serif; font-size: 12px;
+  padding: 7px 9px; outline: none; flex: 1;
+  -webkit-appearance: none; transition: border-color 0.12s;
+}
+input[type="date"]:focus { border-color: var(--office); }
+input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.3; cursor: pointer; }
+
+/* leave hours */
+.leave-hrs { background: var(--card2); border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+.leave-hrs.visible { display: block; }
+.lh-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.lh-row label { font-size: 11px; color: var(--muted); flex: 1; }
+input[type="number"] {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 7px; color: var(--text);
+  font-family: 'JetBrains Mono', monospace; font-size: 14px;
+  padding: 7px 9px; outline: none; width: 70px; text-align: center;
+  -webkit-appearance: none; transition: border-color 0.12s;
+}
+input[type="number"]:focus { border-color: var(--leave); }
+
+.action-row { display: flex; gap: 8px; }
+.save-btn {
+  flex: 1; background: var(--text); color: var(--bg);
+  border: none; border-radius: 8px;
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 600;
+  padding: 11px; cursor: pointer; transition: all 0.12s; letter-spacing: 0.2px;
+}
+.save-btn:hover { background: var(--office); }
+.clear-btn {
+  background: var(--card2); border: 1px solid var(--border); color: var(--muted);
+  border-radius: 8px; font-family: 'Sora', sans-serif;
+  font-size: 12px; font-weight: 500; padding: 11px 14px;
+  cursor: pointer; transition: all 0.12s;
+}
+.clear-btn:hover { background: var(--holiday-l); color: var(--holiday); border-color: var(--holiday); }
+
+/* ── LEAVE TRACKER TAB ── */
+.allowance-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.allw-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow);
+}
+.allw-card.pto-c   { border-top: 2px solid var(--pto); }
+.allw-card.leave-c { border-top: 2px solid var(--leave); }
+.ac-label { font-size: 9px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+.ac-value { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 500; line-height: 1; }
+.allw-card.pto-c   .ac-value { color: var(--pto); }
+.allw-card.leave-c .ac-value { color: var(--leave); }
+.ac-sub { font-size: 10px; color: var(--muted); margin-top: 3px; font-weight: 300; }
+
+.set-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.set-label { font-size: 9px; font-weight: 600; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); margin-bottom: 12px; }
+.set-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.set-row label { font-size: 12px; font-weight: 500; flex: 1; }
+.set-row .unit { font-size: 10px; color: var(--muted); }
+
+.used-log { margin-top: 6px; }
+.used-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.used-item:last-child { border-bottom: none; }
+.ui-date { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); min-width: 76px; }
+.ui-badge { font-size: 9px; font-weight: 600; padding: 2px 7px; border-radius: 3px; }
+.ui-badge.pto   { background: var(--pto-l);   color: var(--pto); }
+.ui-badge.leave { background: var(--leave-l); color: var(--leave); }
+.ui-amt { font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-left: auto; color: var(--muted); }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(70px);
+  background: var(--text); color: var(--bg);
+  border-radius: 20px; padding: 8px 18px;
+  font-size: 12px; font-weight: 500;
+  transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1);
+  white-space: nowrap; z-index: 999; pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+.toast.ok  { background: var(--office); }
+.toast.err { background: var(--holiday); }
+
+.sdiv {
+  font-size: 9px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--faint); margin: 16px 0 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.sdiv::after { content:''; flex:1; height:1px; background:var(--border); }
+.empty { text-align:center; padding:24px 0; color:var(--faint); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="logo">presen<em>za</em></div>
+    <div class="month-nav">
+      <button id="prevMonth">&#8592;</button>
+      <div id="monthLabel"></div>
+      <button id="nextMonth">&#8594;</button>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" data-tab="calendar">Calendar</div>
+    <div class="tab" data-tab="leave">Leave & PTO</div>
+  </div>
+
+  <!-- ═══ CALENDAR TAB ═══ -->
+  <div class="section active" id="tab-calendar">
+
+    <!-- Status card -->
+    <div class="status-card">
+      <div class="sc-top">
+        <div>
+          <div class="sc-label">Office days this month</div>
+          <div class="sc-big" id="scBig">0</div>
+          <div class="sc-sub" id="scSub">—</div>
+        </div>
+        <div class="sc-badge neutral" id="scBadge">—</div>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" id="progBar" style="width:0%"></div></div>
+      <div class="prog-labels">
+        <span id="progLeft">0 / 0 days</span>
+        <span id="progRight">target: 0</span>
+      </div>
+    </div>
+
+    <!-- Mini stats -->
+    <div class="mini-stats">
+      <div class="mini-stat">
+        <div class="ms-val" id="msOffice" style="color:var(--office)">0</div>
+        <div class="ms-lbl">Office</div>
+      </div>
+      <div class="mini-stat">
+        <div class="ms-val" id="msRemote" style="color:var(--remote)">0</div>
+        <div class="ms-lbl">Remote</div>
+      </div>
+      <div class="mini-stat">
+        <div class="ms-val" id="msOther" style="color:var(--muted)">0</div>
+        <div class="ms-lbl">PTO/Leave/Hol</div>
+      </div>
+    </div>
+
+    <!-- Calendar -->
+    <div class="cal-header" id="calHeader"></div>
+    <div class="cal-grid" id="calGrid"></div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="leg"><div class="leg-dot" style="background:var(--office-l);border:1px solid #a8dcbe;"></div>Office</div>
+      <div class="leg"><div class="leg-dot" style="background:var(--remote-l);border:1px solid #b3cff0;"></div>Remote</div>
+      <div class="leg"><div class="leg-dot" style="background:var(--pto-l);border:1px solid #f2d480;"></div>PTO</div>
+      <div class="leg"><div class="leg-dot" style="background:var(--leave-l);border:1px solid #d4a8f0;"></div>Leave</div>
+      <div class="leg"><div class="leg-dot" style="background:var(--holiday-l);border:1px solid #f5b8ae;"></div>Holiday</div>
+    </div>
+
+    <!-- Log panel (shown when day is selected) -->
+    <div class="log-panel" id="logPanel">
+      <div class="lp-title">Log day</div>
+      <div class="lp-date" id="lpDate">—</div>
+
+      <div class="day-type-grid">
+        <div class="dt-btn" data-type="office"><span class="di">🏢</span>Office</div>
+        <div class="dt-btn" data-type="remote"><span class="di">🏠</span>Remote</div>
+        <div class="dt-btn" data-type="pto"><span class="di">🏖️</span>PTO</div>
+        <div class="dt-btn" data-type="leave"><span class="di">🌿</span>Leave</div>
+        <div class="dt-btn" data-type="holiday"><span class="di">🎉</span>Holiday</div>
+      </div>
+
+      <!-- PTO range -->
+      <div class="pto-range" id="ptoRange">
+        <div class="pr-label">Apply PTO for a date range</div>
+        <div class="pr-row">
+          <label>From</label>
+          <input type="date" id="ptoFrom">
+          <label>To</label>
+          <input type="date" id="ptoTo">
+        </div>
+      </div>
+
+      <!-- Leave hours -->
+      <div class="leave-hrs" id="leaveHrsBox">
+        <div class="pr-label">Leave of absence hours</div>
+        <div class="lh-row">
+          <label>Hours (1–8)</label>
+          <input type="number" id="leaveHrsInput" value="4" min="1" max="8" step="0.5">
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="save-btn" id="saveBtn">Save</button>
+        <button class="clear-btn" id="clearBtn">Clear</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ LEAVE & PTO TAB ═══ -->
+  <div class="section" id="tab-leave">
+
+    <div class="allowance-grid">
+      <div class="allw-card pto-c">
+        <div class="ac-label">PTO remaining</div>
+        <div class="ac-value" id="ptoRemain">—</div>
+        <div class="ac-sub" id="ptoRemainSub">of 0 days</div>
+      </div>
+      <div class="allw-card leave-c">
+        <div class="ac-label">Leave remaining</div>
+        <div class="ac-value" id="leaveRemain">—</div>
+        <div class="ac-sub" id="leaveRemainSub">of 0 hrs</div>
+      </div>
+    </div>
+
+    <div class="set-card">
+      <div class="set-label">Annual allowance</div>
+      <div class="set-row">
+        <label>PTO days</label>
+        <input type="number" id="ptoBudget" value="0" min="0" max="60" step="1">
+        <span class="unit">days</span>
+      </div>
+      <div class="set-row">
+        <label>Leave of absence hours</label>
+        <input type="number" id="leaveBudget" value="0" min="0" max="300" step="1">
+        <span class="unit">hrs</span>
+      </div>
+      <button class="save-btn" id="saveBudgetBtn" style="margin-top:4px;">Save allowance</button>
+    </div>
+
+    <div class="sdiv">Used this year</div>
+    <div class="used-log" id="usedLog"></div>
+
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const MONTHS  = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS_SH = ['M','T','W','T','F','S','S'];
+const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const OFFICE_PCT = 0.2;
+const ICONS = { office:'🏢', remote:'🏠', pto:'🏖️', leave:'🌿', holiday:'🎉' };
+
+let currentYear, currentMonth;
+let days   = {}; // YYYY-MM-DD → { type: 'office'|'remote'|'pto'|'leave'|'holiday', leaveHrs? }
+let budget = { pto: 0, leave: 0 };
+let selectedDate = null;
+let selectedType = null;
+
+/* ── INIT ── */
+function init() {
+  const now = new Date();
+  currentYear = now.getFullYear();
+  currentMonth = now.getMonth();
+  load();
+  setupListeners();
+  renderAll();
+  // auto-select today
+  selectDate(fmt(now));
+}
+
+function fmt(d) { return d.toISOString().slice(0,10); }
+function today() { return fmt(new Date()); }
+
+function load() {
+  try { const r = localStorage.getItem('presenza_days');   if(r) days   = JSON.parse(r); } catch(e){}
+  try { const b = localStorage.getItem('presenza_budget'); if(b) budget = JSON.parse(b); } catch(e){}
+  document.getElementById('ptoBudget').value   = budget.pto;
+  document.getElementById('leaveBudget').value = budget.leave;
+}
+function saveDays()   { localStorage.setItem('presenza_days',   JSON.stringify(days)); }
+function saveBudget() { localStorage.setItem('presenza_budget', JSON.stringify(budget)); }
+
+/* ── LISTENERS ── */
+function setupListeners() {
+  document.getElementById('prevMonth').addEventListener('click', () => {
+    currentMonth--; if(currentMonth<0){currentMonth=11;currentYear--;} renderAll();
+  });
+  document.getElementById('nextMonth').addEventListener('click', () => {
+    currentMonth++; if(currentMonth>11){currentMonth=0;currentYear++;} renderAll();
+  });
+
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+      document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      document.getElementById('tab-'+t.dataset.tab).classList.add('active');
+      if(t.dataset.tab==='leave') renderLeaveTab();
+    });
+  });
+
+  document.querySelectorAll('.dt-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.dt-btn').forEach(b => b.className='dt-btn');
+      btn.classList.add('sel-'+btn.dataset.type);
+      selectedType = btn.dataset.type;
+      document.getElementById('ptoRange').classList.toggle('visible', selectedType==='pto');
+      document.getElementById('leaveHrsBox').classList.toggle('visible', selectedType==='leave');
+    });
+  });
+
+  document.getElementById('saveBtn').addEventListener('click', saveDay);
+  document.getElementById('clearBtn').addEventListener('click', clearDay);
+
+  document.getElementById('saveBudgetBtn').addEventListener('click', () => {
+    budget.pto   = parseFloat(document.getElementById('ptoBudget').value)||0;
+    budget.leave = parseFloat(document.getElementById('leaveBudget').value)||0;
+    saveBudget(); renderLeaveTab();
+    showToast('Allowance saved','ok');
+  });
+}
+
+/* ── SELECT DATE ── */
+function selectDate(date) {
+  selectedDate = date;
+  selectedType = null;
+
+  // Update panel
+  const d = new Date(date+'T00:00:00');
+  document.getElementById('lpDate').textContent =
+    `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+  // Pre-fill if exists
+  const existing = days[date];
+  document.querySelectorAll('.dt-btn').forEach(b => b.className='dt-btn');
+  document.getElementById('ptoRange').classList.remove('visible');
+  document.getElementById('leaveHrsBox').classList.remove('visible');
+
+  if(existing) {
+    selectedType = existing.type;
+    const btn = document.querySelector(`.dt-btn[data-type="${existing.type}"]`);
+    if(btn) btn.classList.add('sel-'+existing.type);
+    if(existing.type==='pto') {
+      document.getElementById('ptoRange').classList.add('visible');
+      document.getElementById('ptoFrom').value = date;
+      document.getElementById('ptoTo').value   = date;
+    }
+    if(existing.type==='leave') {
+      document.getElementById('leaveHrsBox').classList.add('visible');
+      document.getElementById('leaveHrsInput').value = existing.leaveHrs||4;
+    }
+  } else {
+    // Default PTO range to selected date
+    document.getElementById('ptoFrom').value = date;
+    document.getElementById('ptoTo').value   = date;
+  }
+
+  // Highlight selected on grid
+  document.querySelectorAll('.cal-cell').forEach(c => c.classList.remove('today-ring'));
+  const cell = document.querySelector(`.cal-cell[data-date="${date}"]`);
+  if(cell) cell.classList.add('today-ring');
+}
+
+/* ── SAVE / CLEAR ── */
+function saveDay() {
+  if(!selectedDate) { showToast('Select a day first','err'); return; }
+  if(!selectedType) { showToast('Choose a type','err'); return; }
+
+  if(selectedType==='pto') {
+    const from = document.getElementById('ptoFrom').value;
+    const to   = document.getElementById('ptoTo').value;
+    if(!from||!to) { showToast('Set PTO date range','err'); return; }
+    // fill all working days in range
+    let cur = new Date(from+'T00:00:00');
+    const end = new Date(to+'T00:00:00');
+    let count = 0;
+    while(cur<=end) {
+      const wd = cur.getDay();
+      if(wd!==0&&wd!==6) { // skip weekends
+        days[fmt(cur)] = { type:'pto' };
+        count++;
+      }
+      cur.setDate(cur.getDate()+1);
+    }
+    saveDays(); renderAll();
+    showToast(`PTO set for ${count} day${count!==1?'s':''}`, 'ok');
+    return;
+  }
+
+  const rec = { type: selectedType };
+  if(selectedType==='leave') {
+    const hrs = parseFloat(document.getElementById('leaveHrsInput').value)||0;
+    if(hrs<1||hrs>8) { showToast('Leave: 1–8 hours','err'); return; }
+    rec.leaveHrs = hrs;
+  }
+  days[selectedDate] = rec;
+  saveDays(); renderAll();
+  showToast('Saved','ok');
+}
+
+function clearDay() {
+  if(!selectedDate) return;
+  delete days[selectedDate];
+  saveDays(); renderAll();
+  selectDate(selectedDate); // re-open panel cleared
+  showToast('Cleared','');
+}
+
+/* ── COMPUTE MONTH STATS ── */
+function getMonthStats() {
+  const year = currentYear, month = currentMonth;
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  let workDays=0, officeDays=0, remoteDays=0, otherDays=0;
+
+  for(let d=1; d<=daysInMonth; d++) {
+    const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dow = new Date(dateStr+'T00:00:00').getDay();
+    if(dow===0||dow===6) continue; // skip weekends
+    workDays++;
+    const e = days[dateStr];
+    if(!e) continue;
+    if(e.type==='office') officeDays++;
+    else if(e.type==='remote') remoteDays++;
+    else otherDays++;
+  }
+
+  const target = Math.ceil(workDays * OFFICE_PCT);
+  return { workDays, officeDays, remoteDays, otherDays, target };
+}
+
+/* ── RENDER ALL ── */
+function renderAll() {
+  document.getElementById('monthLabel').textContent = MONTHS[currentMonth].slice(0,3)+' '+currentYear;
+  renderStatusCard();
+  renderCalendar();
+}
+
+function renderStatusCard() {
+  const { workDays, officeDays, remoteDays, otherDays, target } = getMonthStats();
+  const pct = workDays>0 ? officeDays/workDays : 0;
+  const pctTarget = workDays>0 ? target/workDays : OFFICE_PCT;
+
+  const bigEl    = document.getElementById('scBig');
+  const subEl    = document.getElementById('scSub');
+  const badgeEl  = document.getElementById('scBadge');
+  const progBar  = document.getElementById('progBar');
+  const progLeft = document.getElementById('progLeft');
+  const progRight= document.getElementById('progRight');
+
+  bigEl.textContent = officeDays;
+  subEl.textContent = `${Math.round(pct*100)}% office rate`;
+
+  const remaining = target - officeDays;
+  let color='', badgeText='', badgeCls='';
+  if(officeDays>=target) {
+    color='green'; badgeText='✓ Target met'; badgeCls='met';
+  } else if(remaining<=2) {
+    color='orange'; badgeText=`${remaining} more to go`; badgeCls='close';
+  } else {
+    color='red'; badgeText=`${remaining} more needed`; badgeCls='behind';
+  }
+  bigEl.className='sc-big '+color;
+  badgeEl.textContent=badgeText; badgeEl.className='sc-badge '+badgeCls;
+
+  const barPct = Math.min(100, workDays>0 ? (officeDays/target)*100 : 0);
+  progBar.style.width = barPct+'%';
+  progBar.className='prog-bar '+color;
+  progLeft.textContent = `${officeDays} / ${workDays} work days`;
+  progRight.textContent = `target: ${target} day${target!==1?'s':''}`;
+
+  document.getElementById('msOffice').textContent = officeDays;
+  document.getElementById('msRemote').textContent = remoteDays;
+  document.getElementById('msOther').textContent  = otherDays;
+}
+
+function renderCalendar() {
+  // Header
+  const hdr = document.getElementById('calHeader');
+  hdr.innerHTML = '';
+  DAYS_SH.forEach(d => {
+    const el = document.createElement('div');
+    el.className='cal-dh'; el.textContent=d; hdr.appendChild(el);
+  });
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+
+  const daysInMonth = new Date(currentYear, currentMonth+1, 0).getDate();
+  const firstDow = new Date(currentYear, currentMonth, 1).getDay();
+  const offset = (firstDow+6)%7; // Mon=0
+
+  for(let i=0; i<offset; i++) {
+    const el=document.createElement('div'); el.className='cal-cell empty'; grid.appendChild(el);
+  }
+
+  const todayStr = today();
+  for(let d=1; d<=daysInMonth; d++) {
+    const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dow = new Date(dateStr+'T00:00:00').getDay();
+    const isWE = dow===0||dow===6;
+    const isFuture = dateStr>todayStr;
+    const e = days[dateStr];
+
+    const cell = document.createElement('div');
+    cell.dataset.date = dateStr;
+
+    let cls = 'cal-cell';
+    if(dateStr===selectedDate) cls+=' today-ring';
+
+    if(e) {
+      cls += ' '+e.type;
+    } else if(isWE) {
+      cls += ' weekend';
+    } else if(isFuture) {
+      cls += ' future';
+    } else {
+      cls += ' unset';
+    }
+
+    cell.className = cls;
+    cell.innerHTML = `${d}${e ? `<span class="day-icon">${ICONS[e.type]||''}</span>` : ''}`;
+
+    if(!isWE) {
+      cell.addEventListener('click', () => {
+        // update month if needed
+        const [y,mo] = dateStr.split('-').map(Number);
+        currentYear=y; currentMonth=mo-1;
+        selectDate(dateStr);
+        renderCalendar();
+        renderStatusCard();
+      });
+    }
+    grid.appendChild(cell);
+  }
+}
+
+/* ── LEAVE TAB ── */
+function renderLeaveTab() {
+  // count used PTO (days) and leave (hours)
+  let usedPTO=0, usedLeave=0;
+  const usedItems=[];
+
+  Object.entries(days).sort(([a],[b])=>a.localeCompare(b)).forEach(([date,v]) => {
+    if(v.type==='pto') {
+      usedPTO++;
+      usedItems.push({ date, type:'pto', label:'PTO', amt:'1 day' });
+    }
+    if(v.type==='leave') {
+      const h = v.leaveHrs||0;
+      usedLeave+=h;
+      usedItems.push({ date, type:'leave', label:'Leave', amt:h+'h' });
+    }
+  });
+
+  const remPTO   = budget.pto   - usedPTO;
+  const remLeave = budget.leave - usedLeave;
+
+  document.getElementById('ptoRemain').textContent    = budget.pto>0   ? remPTO : '—';
+  document.getElementById('ptoRemainSub').textContent = `of ${budget.pto} days`;
+  document.getElementById('leaveRemain').textContent  = budget.leave>0 ? remLeave+'h' : '—';
+  document.getElementById('leaveRemainSub').textContent = `of ${budget.leave} hrs`;
+
+  const ul = document.getElementById('usedLog');
+  if(!usedItems.length) {
+    ul.innerHTML = `<div class="empty">No PTO or leave recorded yet</div>`;
+    return;
+  }
+  ul.innerHTML = usedItems.map(u => `
+    <div class="used-item">
+      <span class="ui-date">${u.date}</span>
+      <span class="ui-badge ${u.type}">${u.label}</span>
+      <span class="ui-amt">${u.amt}</span>
+    </div>`).join('');
+}
+
+/* ── TOAST ── */
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent=msg; t.className='toast '+type;
+  void t.offsetWidth; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+init();
+</script>
+</body>
+</html>
